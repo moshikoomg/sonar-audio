@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>סונאר – אודיו מרחבי עיוור</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#04121a;--panel:#0a2230;--ink:#d8f3ec;--dim:#7fa3a0;--sonar:#39f5b0;--acc:#ff8a3d;--line:#14384a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Heebo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:560px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:32px;line-height:1.05;margin:6px 0 4px;font-weight:800}
+h1 span{color:var(--sonar)}
+p{margin:6px 0;color:var(--dim)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
+label{display:block;font-size:14px;color:var(--dim);margin:10px 0 6px}
+input[type=text]{width:100%;font:800 28px/1 Heebo,sans-serif;letter-spacing:.2em;text-align:center;background:#031018;color:var(--sonar);border:2px solid var(--line);border-radius:14px;padding:12px;direction:ltr}
+input:focus,button:focus-visible,select:focus{outline:3px solid var(--acc);outline-offset:2px}
+button,select{font:600 17px Heebo,sans-serif;min-height:48px;border-radius:14px;border:0;padding:0 16px;cursor:pointer}
+.btn{background:var(--sonar);color:#022;width:100%;margin-top:12px;font-weight:800}
+.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+input[type=range]{width:100%;accent-color:var(--sonar);height:32px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{background:#031018;color:var(--dim);border:1px solid var(--line);font-size:15px;padding:0 6px}
+.seg button.on{background:var(--sonar);color:#022;border-color:var(--sonar)}
+.fig{position:relative;aspect-ratio:1;max-width:520px;margin:10px auto 0}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.stat b{display:block;font-size:26px;line-height:1.1;color:var(--sonar);white-space:nowrap;direction:ltr}
+.stat small{font-size:13px;color:var(--dim)}
+.status{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim);margin-top:10px;flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
+.dot.ok{background:var(--sonar);box-shadow:0 0 10px var(--sonar)}.dot.wait{background:var(--acc)}
+.log{font:13px/1.4 ui-monospace,monospace;color:var(--dim);max-height:110px;overflow:auto;direction:ltr;text-align:left;white-space:pre-wrap;margin-top:8px}
+.hide{display:none!important}
+#blind{position:fixed;inset:0;background:#000;z-index:9;display:flex;align-items:flex-end;justify-content:center;padding:40px;color:#333;font-size:14px;text-align:center}
+.warn{color:var(--acc);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>סונאר <span>·</span> אודיו מרחבי עיוור</h1>
+  <p>שני טלפונים, אוזניות, וקוד חדר. השמע של השותף יגיע מהכיוון והמרחק שבהם הוא באמת נמצא.</p>
+
+  <section id="join" class="card">
+    <label for="code">קוד חדר משותף</label>
+    <input id="code" type="text" inputmode="numeric" maxlength="6" autocomplete="off">
+    <div class="row" style="margin-top:8px">
+      <button class="ghost" id="newCode" type="button">קוד חדש</button>
+    </div>
+    <label>מה לשמוע מהשותף</label>
+    <div class="seg" id="srcSeg">
+      <button type="button" data-v="voice">קול</button>
+      <button type="button" data-v="beacon">פינג</button>
+      <button type="button" data-v="both" class="on">שניהם</button>
+    </div>
+    <button class="btn" id="go" type="button">התחבר והתחל</button>
+    <button class="ghost" id="sim" type="button" style="width:100%;margin-top:8px">מצב סימולציה (בלי שותף)</button>
+    <p class="warn" id="secureWarn"></p>
+    <p style="font-size:14px">חובה אוזניות (אחרת יש הד ואין תחושת כיוון). החזק את הטלפון מול החזה, המסך כלפי מעלה – הוא משמש כ"ראש".</p>
+  </section>
+
+  <section id="live" class="hide">
+    <div class="status"><span class="dot" id="dConn"></span><span id="tConn">מתחבר…</span>
+      <span class="dot" id="dGps"></span><span id="tGps">GPS</span>
+      <span class="dot" id="dCmp"></span><span id="tCmp">מצפן</span></div>
+    <div class="fig"><canvas id="radar"></canvas></div>
+    <div class="stats">
+      <div class="stat"><b id="sDist">–</b><small>מרחק</small></div>
+      <div class="stat"><b id="sDir">–</b><small>כיוון</small></div>
+      <div class="stat"><b id="sAcc">–</b><small>דיוק מיקום</small></div>
+    </div>
+    <div class="card">
+      <label>מה לשמוע</label>
+      <div class="seg" id="srcSeg2">
+        <button type="button" data-v="voice">קול</button>
+        <button type="button" data-v="beacon">פינג</button>
+        <button type="button" data-v="both">שניהם</button>
+      </div>
+      <label for="scale">הגברת תחושת מרחק: <span id="scaleV">×2</span></label>
+      <input id="scale" type="range" min="0.5" max="6" step="0.5" value="2">
+      <label for="gpsW">משקל GPS מול צעדים: <span id="gpsWV">רגיל</span></label>
+      <input id="gpsW" type="range" min="0.2" max="3" step="0.1" value="1">
+      <div class="row" style="margin-top:12px">
+        <button class="ghost" id="calib" type="button">אפס כיוון (פנה לשותף)</button>
+        <button class="ghost" id="blindBtn" type="button">מצב עיוור</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="ghost" id="leave" type="button">יציאה</button>
+      </div>
+      <p style="font-size:14px">צעדים: <b id="sSteps">0</b> · קוד: <b id="sCode" style="direction:ltr;display:inline-block"></b></p>
+      <p id="simHelp" class="hide" style="font-size:14px">סימולציה: גרור את השותף על הרדאר. חצים ←/→ מסובבים את "הראש", ↑/↓ מקרבים ומרחיקים.</p>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+</div>
+<div id="blind" class="hide">מצב עיוור · הקש פעמיים ליציאה</div>
+<audio id="rawAudio" autoplay playsinline muted></audio>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+const log = (...a) => { const s = a.join(' '); console.log('[sonar]', s); logEl.textContent = (s + '\n' + logEl.textContent).slice(0, 3000); };
+
+const S = {
+  src: 'both', scale: 2, gpsW: 1, sim: false,
+  me: { lat: null, lon: null, P: 100, acc: null, heading: 0, hasHeading: false, steps: 0 },
+  gpsRaw: null, headingOffset: 0,
+  partner: null,
+  simRel: { e: 3, n: 6 },
+  rel: null,
+  ctx: null, nodes: null, peer: null, conn: null, call: null, localStream: null, wake: null
+};
+window.__sonar = S;
+
+if (!window.isSecureContext) $('secureWarn').textContent = 'הדף לא נטען ב-HTTPS – מיקרופון, מיקום וחיישנים לא יעבדו.';
+
+const rndCode = () => String(Math.floor(1000 + Math.random() * 9000));
+const savedCode = (() => { try { return localStorage.getItem('sonarCode'); } catch (e) { return null; } })();
+$('code').value = location.hash.length > 1 ? location.hash.slice(1).replace(/\D/g, '').slice(0, 6) : (savedCode || rndCode());
+$('newCode').onclick = () => { $('code').value = rndCode(); };
+
+function bindSeg(id) {
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    S.src = b.dataset.v; syncSeg(); applySourceMix();
+  });
+}
+function syncSeg() { for (const id of ['srcSeg', 'srcSeg2']) for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === S.src); }
+bindSeg('srcSeg'); bindSeg('srcSeg2');
+$('scale').oninput = e => { S.scale = +e.target.value; $('scaleV').textContent = '×' + S.scale; };
+$('gpsW').oninput = e => { S.gpsW = +e.target.value; $('gpsWV').textContent = S.gpsW < 0.7 ? 'צעדים בעיקר' : S.gpsW > 1.6 ? 'GPS בעיקר' : 'רגיל'; };
+
+const R = 6378137, toRad = d => d * Math.PI / 180, toDeg = r => r * 180 / Math.PI;
+const norm360 = a => ((a % 360) + 360) % 360;
+const norm180 = a => { a = norm360(a); return a > 180 ? a - 360 : a; };
+function enu(fromLat, fromLon, lat, lon) {
+  return { e: toRad(lon - fromLon) * R * Math.cos(toRad(fromLat)), n: toRad(lat - fromLat) * R };
+}
+function moveLatLon(lat, lon, e, n) {
+  return { lat: lat + toDeg(n / R), lon: lon + toDeg(e / (R * Math.cos(toRad(lat)))) };
+}
+
+function setupAudio() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  const panner = ctx.createPanner();
+  panner.panningModel = 'HRTF';
+  panner.distanceModel = 'inverse';
+  panner.refDistance = 1; panner.maxDistance = 500; panner.rolloffFactor = 1.3;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 16000; lp.Q.value = 0.5;
+  const voiceGain = ctx.createGain(), beaconGain = ctx.createGain(), master = ctx.createGain();
+  master.gain.value = 1.4;
+  voiceGain.connect(lp); beaconGain.connect(lp); lp.connect(panner); panner.connect(master); master.connect(ctx.destination);
+  const L = ctx.listener;
+  if (L.forwardX) { L.positionX.value = 0; L.positionY.value = 0; L.positionZ.value = 0; L.forwardX.value = 0; L.forwardY.value = 0; L.forwardZ.value = -1; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
+  else { L.setPosition(0, 0, 0); L.setOrientation(0, 0, -1, 0, 1, 0); }
+  S.ctx = ctx; S.nodes = { panner, lp, voiceGain, beaconGain, master, nextPing: 0 };
+  applySourceMix();
+  log('audio ready, HRTF, sampleRate', ctx.sampleRate);
+}
+function applySourceMix() {
+  if (!S.nodes) return;
+  const t = S.ctx.currentTime;
+  S.nodes.voiceGain.gain.setTargetAtTime(S.src !== 'beacon' ? 1.6 : 0, t, 0.05);
+  S.nodes.beaconGain.gain.setTargetAtTime(S.src !== 'voice' ? 0.5 : 0, t, 0.05);
+}
+function attachRemoteStream(stream) {
+  const a = $('rawAudio'); a.srcObject = stream; a.muted = true; a.play().catch(() => {});
+  if (S.nodes.remoteSrc) try { S.nodes.remoteSrc.disconnect(); } catch (e) {}
+  S.nodes.remoteSrc = S.ctx.createMediaStreamSource(stream);
+  S.nodes.remoteSrc.connect(S.nodes.voiceGain);
+  log('remote audio attached');
+}
+function ping(t, dist) {
+  const ctx = S.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(1250, t); o.frequency.exponentialRampToValueAtTime(820, t + 0.12);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+  const nb = ctx.createBuffer(1, ctx.sampleRate * 0.03, ctx.sampleRate), d = nb.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const ns = ctx.createBufferSource(), ng = ctx.createGain(); ns.buffer = nb; ng.gain.value = 0.35;
+  o.connect(g); g.connect(S.nodes.beaconGain); ns.connect(ng); ng.connect(S.nodes.beaconGain);
+  o.start(t); o.stop(t + 0.25); ns.start(t);
+}
+function updateAudio() {
+  if (!S.ctx || !S.rel) return;
+  const { d, angle } = S.rel, t = S.ctx.currentTime, p = S.nodes.panner;
+  const ad = Math.max(0.3, d * S.scale);
+  const a = toRad(angle);
+  const x = ad * Math.sin(a), z = -ad * Math.cos(a);
+  if (p.positionX) { p.positionX.setTargetAtTime(x, t, 0.06); p.positionY.setTargetAtTime(0, t, 0.06); p.positionZ.setTargetAtTime(z, t, 0.06); }
+  else p.setPosition(x, 0, z);
+  const cutoff = Math.max(500, 16000 * Math.exp(-d / 12));
+  S.nodes.lp.frequency.setTargetAtTime(cutoff, t, 0.1);
+  if (S.src !== 'voice' && t >= S.nodes.nextPing) {
+    ping(t + 0.01, d);
+    S.nodes.nextPing = t + Math.min(1.6, Math.max(0.18, 0.15 + d * 0.06));
+  }
+}
+
+let lastMag = 9.81, lpMag = 9.81, above = false, lastStep = 0;
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+  const m = Math.hypot(g.x, g.y, g.z);
+  lpMag = lpMag * 0.8 + m * 0.2;
+  lastMag = lastMag * 0.98 + m * 0.02;
+  const dv = lpMag - lastMag, now = performance.now();
+  if (!above && dv > 1.3 && now - lastStep > 320) { above = true; lastStep = now; onStep(); }
+  else if (above && dv < 0.3) above = false;
+}
+function onStep() {
+  const me = S.me; me.steps++; $('sSteps').textContent = me.steps;
+  if (me.lat == null || !me.hasHeading) return;
+  const L = 0.7, h = toRad(me.heading);
+  const p = moveLatLon(me.lat, me.lon, L * Math.sin(h), L * Math.cos(h));
+  me.lat = p.lat; me.lon = p.lon; me.P += 0.25;
+}
+function setHeading(raw) {
+  const me = S.me, h = norm360(raw + S.headingOffset);
+  if (!me.hasHeading) { me.heading = h; me.hasHeading = true; }
+  else me.heading = norm360(me.heading + norm180(h - me.heading) * 0.25);
+  S.rawHeading = raw;
+}
+function screenAngle() { return (screen.orientation && screen.orientation.angle) || window.orientation || 0; }
+function onOrient(e) {
+  if (S.sim) return;
+  if (typeof e.webkitCompassHeading === 'number') { setHeading(e.webkitCompassHeading + screenAngle()); S.cmpOk = true; }
+  else if (e.absolute && e.alpha != null) { setHeading(360 - e.alpha + screenAngle()); S.cmpOk = true; }
+}
+function onGps(pos) {
+  const c = pos.coords, me = S.me, acc = Math.max(1, c.accuracy);
+  S.gpsRaw = { lat: c.latitude, lon: c.longitude, acc };
+  me.acc = acc;
+  if (me.lat == null) { me.lat = c.latitude; me.lon = c.longitude; me.P = acc * acc; }
+  else {
+    const r2 = (acc * acc) / S.gpsW;
+    const K = me.P / (me.P + r2);
+    const d = enu(me.lat, me.lon, c.latitude, c.longitude);
+    const p = moveLatLon(me.lat, me.lon, d.e * K, d.n * K);
+    me.lat = p.lat; me.lon = p.lon; me.P = (1 - K) * me.P;
+  }
+  if (!S.cmpOk && c.heading != null && !isNaN(c.heading) && c.speed > 0.8) setHeading(c.heading);
+}
+async function startSensors() {
+  try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); log('orientation perm', r); } } catch (e) { log('orientation perm err', e.message); }
+  try { if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) { const r = await DeviceMotionEvent.requestPermission(); log('motion perm', r); } } catch (e) { log('motion perm err', e.message); }
+  window.addEventListener('deviceorientationabsolute', onOrient, true);
+  window.addEventListener('deviceorientation', onOrient, true);
+  window.addEventListener('devicemotion', onMotion, true);
+  if ('geolocation' in navigator) {
+    S.geoWatch = navigator.geolocation.watchPosition(onGps, err => log('GPS error', err.message), { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  } else log('no geolocation');
+}
+
+function connUI(state, text) { $('dConn').className = 'dot ' + state; $('tConn').textContent = text; }
+function wireConn(conn) {
+  S.conn = conn;
+  conn.on('open', () => { connUI('ok', 'מחובר לשותף'); log('data open'); });
+  conn.on('data', d => { if (d && d.t === 'pos') S.partner = Object.assign(d, { rx: performance.now() }); });
+  conn.on('close', () => { connUI('wait', 'השותף התנתק – ממתין'); S.partner = null; });
+}
+function wireCall(call) {
+  S.call = call;
+  call.on('stream', attachRemoteStream);
+  call.on('error', e => log('call err', e.type || e.message));
+}
+function startPeer(code) {
+  const hostId = 'sonar-hrtf-' + code + '-a';
+  connUI('wait', 'מחפש חדר ' + code + '…');
+  const asHost = () => {
+    const peer = new Peer(hostId, Object.assign({ debug: 1 }, window.SONAR_PEER_OPTS));
+    S.peer = peer;
+    peer.on('open', () => { connUI('wait', 'חדר ' + code + ' פתוח – ממתין לשותף'); log('host', hostId); });
+    peer.on('connection', c => { if (S.conn) try { S.conn.close(); } catch (e) {} wireConn(c); });
+    peer.on('call', c => { c.answer(S.localStream || undefined); wireCall(c); });
+    peer.on('error', e => {
+      log('peer err', e.type);
+      if (e.type === 'unavailable-id') { peer.destroy(); asGuest(); }
+      else if (e.type === 'network' || e.type === 'server-error') connUI('', 'שגיאת שרת חיבור');
+    });
+  };
+  const asGuest = () => {
+    const peer = new Peer(Object.assign({ debug: 1 }, window.SONAR_PEER_OPTS));
+    S.peer = peer;
+    peer.on('open', id => {
+      log('guest', id, '→', hostId);
+      wireConn(peer.connect(hostId, { serialization: 'json' }));
+      if (S.localStream) wireCall(peer.call(hostId, S.localStream));
+      else log('no mic – beacon only');
+    });
+    peer.on('error', e => { log('peer err', e.type); if (e.type === 'peer-unavailable') connUI('wait', 'השותף עוד לא בחדר'); });
+  };
+  asHost();
+}
+setInterval(() => {
+  const me = S.me;
+  if (S.conn && S.conn.open && me.lat != null) S.conn.send({ t: 'pos', lat: me.lat, lon: me.lon, h: me.heading, acc: me.acc, P: Math.sqrt(me.P) });
+}, 120);
+
+const dirText = a => {
+  const A = Math.abs(a);
+  if (A < 20) return 'מלפנים';
+  if (A > 160) return 'מאחור';
+  return (a > 0 ? 'ימין ' : 'שמאל ') + Math.round(A) + '°';
+};
+function tick() {
+  const me = S.me;
+  let rel = null;
+  if (S.sim) {
+    const { e, n } = S.simRel; const d = Math.hypot(e, n), b = norm360(toDeg(Math.atan2(e, n)));
+    rel = { d, bearing: b, angle: norm180(b - me.heading), e, n };
+  } else if (S.partner && me.lat != null) {
+    const v = enu(me.lat, me.lon, S.partner.lat, S.partner.lon);
+    const d = Math.hypot(v.e, v.n), b = norm360(toDeg(Math.atan2(v.e, v.n)));
+    rel = { d, bearing: b, angle: norm180(b - me.heading), e: v.e, n: v.n };
+  }
+  S.rel = rel;
+  updateAudio();
+  $('sDist').textContent = rel ? (rel.d < 10 ? rel.d.toFixed(1) : Math.round(rel.d)) + ' m' : '–';
+  $('sDir').textContent = rel ? dirText(rel.angle) : '–';
+  $('sDir').style.fontSize = rel ? '20px' : '';
+  $('sAcc').textContent = S.sim ? 'סים' : me.lat != null ? '±' + Math.round(Math.sqrt(me.P)) + ' m' : '–';
+  $('dGps').className = 'dot ' + (S.sim ? 'ok' : me.acc == null ? '' : me.acc < 8 ? 'ok' : 'wait');
+  $('tGps').textContent = S.sim ? 'סים' : me.acc == null ? 'אין GPS' : 'GPS ±' + Math.round(me.acc);
+  $('dCmp').className = 'dot ' + ((S.cmpOk || S.sim) ? 'ok' : '');
+  $('tCmp').textContent = (S.cmpOk || S.sim) ? 'כיוון ' + Math.round(me.heading) + '°' : 'אין מצפן';
+  drawRadar();
+  requestAnimationFrame(tick);
+}
+
+const cv = $('radar'), g2 = cv.getContext('2d');
+let radarRange = 20;
+function drawRadar() {
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W) return;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2, r = Math.min(W, H) / 2 - 6;
+  const want = S.rel ? Math.max(8, S.rel.d * 1.3) : 20;
+  radarRange += (want - radarRange) * 0.05;
+  const grd = g2.createRadialGradient(cx, cy, 0, cx, cy, r);
+  grd.addColorStop(0, '#0d3a3a'); grd.addColorStop(1, '#031018');
+  g2.fillStyle = grd; g2.beginPath(); g2.arc(cx, cy, r, 0, 7); g2.fill();
+  g2.strokeStyle = '#1d5a55'; g2.lineWidth = 1; g2.fillStyle = '#5f8f8a'; g2.font = '12px Heebo'; g2.textAlign = 'center';
+  const step = radarRange > 60 ? 20 : radarRange > 25 ? 10 : radarRange > 10 ? 5 : 2;
+  for (let m = step; m < radarRange; m += step) { const rr = m / radarRange * r; g2.beginPath(); g2.arc(cx, cy, rr, 0, 7); g2.stroke(); g2.fillText(m + 'm', cx, cy - rr - 3); }
+  g2.beginPath(); g2.moveTo(cx - r, cy); g2.lineTo(cx + r, cy); g2.moveTo(cx, cy - r); g2.lineTo(cx, cy + r); g2.stroke();
+  const sw = (performance.now() / 1000 * 2) % (Math.PI * 2);
+  g2.save(); g2.translate(cx, cy); g2.rotate(sw);
+  const sg = g2.createLinearGradient(0, 0, r, 0); sg.addColorStop(0, 'rgba(57,245,176,.35)'); sg.addColorStop(1, 'rgba(57,245,176,0)');
+  g2.fillStyle = sg; g2.beginPath(); g2.moveTo(0, 0); g2.arc(0, 0, r, -0.35, 0); g2.closePath(); g2.fill(); g2.restore();
+  const na = toRad(-S.me.heading);
+  g2.fillStyle = '#ff8a3d'; g2.font = '600 14px Heebo';
+  g2.fillText('N', cx + Math.sin(na) * (r - 14), cy - Math.cos(na) * (r - 14) + 5);
+  g2.fillStyle = '#d8f3ec'; g2.beginPath(); g2.moveTo(cx, cy - 13); g2.lineTo(cx - 9, cy + 9); g2.lineTo(cx, cy + 4); g2.lineTo(cx + 9, cy + 9); g2.closePath(); g2.fill();
+  if (S.rel) {
+    const a = toRad(S.rel.angle), rr = Math.min(1, S.rel.d / radarRange) * r;
+    const px = cx + Math.sin(a) * rr, py = cy - Math.cos(a) * rr;
+    const pulse = 10 + 6 * Math.sin(performance.now() / 180);
+    g2.fillStyle = 'rgba(57,245,176,.25)'; g2.beginPath(); g2.arc(px, py, pulse + 6, 0, 7); g2.fill();
+    g2.fillStyle = '#39f5b0'; g2.beginPath(); g2.arc(px, py, 9, 0, 7); g2.fill();
+  }
+}
+let dragging = false;
+function simPoint(ev) {
+  const rc = cv.getBoundingClientRect(), x = ev.clientX - rc.left, y = ev.clientY - rc.top;
+  const cx = rc.width / 2, cy = rc.height / 2, r = Math.min(rc.width, rc.height) / 2 - 6;
+  const dx = (x - cx) / r * radarRange, dy = -(y - cy) / r * radarRange;
+  const h = toRad(S.me.heading);
+  S.simRel = { e: dx * Math.cos(h) + dy * Math.sin(h), n: -dx * Math.sin(h) + dy * Math.cos(h) };
+}
+cv.addEventListener('pointerdown', e => { if (!S.sim) return; dragging = true; cv.setPointerCapture(e.pointerId); simPoint(e); });
+cv.addEventListener('pointermove', e => { if (S.sim && dragging) simPoint(e); });
+cv.addEventListener('pointerup', () => { dragging = false; });
+window.addEventListener('keydown', e => {
+  if (!S.sim) return;
+  if (e.key === 'ArrowLeft') S.me.heading = norm360(S.me.heading - 10);
+  if (e.key === 'ArrowRight') S.me.heading = norm360(S.me.heading + 10);
+  if (e.key === 'ArrowUp') { const h = toRad(S.me.heading); S.simRel.e -= Math.sin(h) * 0.5; S.simRel.n -= Math.cos(h) * 0.5; }
+  if (e.key === 'ArrowDown') { const h = toRad(S.me.heading); S.simRel.e += Math.sin(h) * 0.5; S.simRel.n += Math.cos(h) * 0.5; }
+});
+
+async function begin(sim) {
+  const code = ($('code').value || '').replace(/\D/g, '');
+  if (!sim && code.length < 3) { $('code').focus(); return; }
+  S.sim = sim;
+  setupAudio();
+  const sensorsP = sim ? Promise.resolve() : startSensors();
+  try { await S.ctx.resume(); } catch (e) {}
+  $('join').classList.add('hide'); $('live').classList.remove('hide');
+  $('sCode').textContent = sim ? 'סימולציה' : code; $('simHelp').classList.toggle('hide', !sim);
+  syncSeg();
+  try { S.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  if (sim) { S.me.hasHeading = true; connUI('ok', 'סימולציה'); if (S.src === 'voice') { S.src = 'beacon'; syncSeg(); applySourceMix(); } }
+  else {
+    try { localStorage.setItem('sonarCode', code); } catch (e) {}
+    await sensorsP;
+    try {
+      S.localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      log('mic ok');
+    } catch (e) { log('mic error', e.message); }
+    if (typeof Peer === 'undefined') { connUI('', 'ספריית החיבור לא נטענה'); }
+    else startPeer(code);
+  }
+  requestAnimationFrame(tick);
+}
+$('go').onclick = () => begin(false);
+$('sim').onclick = () => begin(true);
+$('leave').onclick = () => location.reload();
+$('calib').onclick = () => {
+  if (!S.rel || S.sim) return;
+  S.headingOffset = norm180(S.headingOffset + S.rel.angle);
+  S.me.heading = norm360(S.me.heading + S.rel.angle);
+  log('heading offset', S.headingOffset.toFixed(0));
+};
+$('blindBtn').onclick = () => $('blind').classList.remove('hide');
+let lastTap = 0;
+$('blind').addEventListener('click', () => { const n = Date.now(); if (n - lastTap < 400) $('blind').classList.add('hide'); lastTap = n; });
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible') { if (S.ctx) S.ctx.resume(); try { if (S.wake) S.wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+});
+}
+</script>
+</body>
+</html>
